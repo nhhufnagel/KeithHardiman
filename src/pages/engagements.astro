@@ -1,0 +1,36 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import EngagementCard from '../components/EngagementCard.astro';
+import { engagements } from '../data/engagements';
+import { parseLocalDate } from '../lib/dates';
+
+const siteName = import.meta.env.PUBLIC_SITE_NAME ?? 'Keith Hardiman';
+
+const sorted = [...engagements].sort((a, b) => {
+	const byDate = parseLocalDate(b.date).valueOf() - parseLocalDate(a.date).valueOf();
+	if (byDate !== 0) return byDate;
+	return a.title.localeCompare(b.title);
+});
+---
+
+<BaseLayout
+	title="Engagements"
+	description={`Public speeches and appearances — ${siteName}.`}
+>
+	<header class="page-header">
+		<div class="container">
+			<h1>Engagements</h1>
+			<p>Selected public speeches, panels, and official appearances. Newest first.</p>
+		</div>
+	</header>
+
+	<section class="section">
+		<div class="container">
+			<div class="engagements-list">
+				{sorted.map((engagement) => (
+					<EngagementCard engagement={engagement} />
+				))}
+			</div>
+		</div>
+	</section>
+</BaseLayout>

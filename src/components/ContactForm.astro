@@ -1,0 +1,98 @@
+---
+// Formspree: set PUBLIC_FORMSPREE_ID in .env → POST to https://formspree.io/f/{id}
+// Fallback: set PUBLIC_CONTACT_EMAIL → same fields open the visitor's mail client (mailto)
+const formId = (import.meta.env.PUBLIC_FORMSPREE_ID as string | undefined)?.trim();
+const contactEmail = (import.meta.env.PUBLIC_CONTACT_EMAIL as string | undefined)?.trim();
+const formspreeAction = formId ? `https://formspree.io/f/${formId}` : '';
+const mailtoMode = !formspreeAction && !!contactEmail;
+const needsConfig = !formspreeAction && !mailtoMode;
+---
+
+{
+	needsConfig && (
+		<p class="contact-form__warn" id="contact-form-need-config" role="alert">
+			Add <code>PUBLIC_FORMSPREE_ID</code> (from{' '}
+			<a href="https://formspree.io" target="_blank" rel="noopener noreferrer">formspree.io</a>) or{' '}
+			<code>PUBLIC_CONTACT_EMAIL</code> in <code>.env</code> so the form can send.
+		</p>
+	)
+}
+
+<form
+	class="form-stack contact-form"
+	method={formspreeAction ? 'POST' : 'post'}
+	action={formspreeAction || undefined}
+	data-formspree={formspreeAction ? 'true' : 'false'}
+	data-mailto={mailtoMode ? contactEmail : ''}
+>
+	<p>
+		<label for="contact-name">Name</label>
+		<input id="contact-name" name="name" type="text" required autocomplete="name" />
+	</p>
+	<p>
+		<label for="contact-email">Email</label>
+		<input id="contact-email" name="email" type="email" required autocomplete="email" />
+	</p>
+	<p>
+		<label for="contact-subject">Subject</label>
+		<input id="contact-subject" name="_subject" type="text" />
+	</p>
+	<p>
+		<label for="contact-message">Message</label>
+		<textarea id="contact-message" name="message" required />
+	</p>
+	{formspreeAction && (
+		<input type="text" name="_gotcha" class="form-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true" />
+	)}
+	<p>
+		<button type="submit" class="btn btn--primary">
+			{mailtoMode ? 'Send message (email app)' : 'Send message'}
+		</button>
+	</p>
+</form>
+
+<script>
+	document.querySelector('form.contact-form')?.addEventListener('submit', (e) => {
+		const form = e.currentTarget as HTMLFormElement;
+		const isFormspree = form.dataset.formspree === 'true';
+		const mailto = form.dataset.mailto?.trim();
+		if (isFormspree) return;
+		e.preventDefault();
+		if (!mailto) return;
+		const fd = new FormData(form);
+		const name = String(fd.get('name') ?? '');
+		const email = String(fd.get('email') ?? '');
+		const subject = String(fd.get('_subject') ?? '').trim() || 'Contact form';
+		const message = String(fd.get('message') ?? '');
+		const body = `Name: ${name}\nEmail: ${email}\n\n${message}`;
+		window.location.href = `mailto:${mailto}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+	});
+</script>
+
+<style>
+	.form-stack p {
+		margin: 0;
+	}
+
+	.contact-form__warn {
+		margin: 0 0 var(--space-lg);
+		padding: var(--space-md);
+		background: var(--color-bg-elevated);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius);
+		font-size: 0.95rem;
+		color: var(--color-text-muted);
+	}
+
+	.contact-form__warn code {
+		font-size: 0.88em;
+		background: var(--color-surface);
+		padding: 0.1em 0.35em;
+		border-radius: 4px;
+		color: var(--color-text);
+	}
+
+	.contact-form__warn a {
+		color: var(--color-link);
+	}
+</style>

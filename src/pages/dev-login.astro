@@ -1,0 +1,144 @@
+---
+import { createHash } from 'node:crypto';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getDevSiteLockState } from '../utils/devSiteLock';
+
+const siteName = import.meta.env.PUBLIC_SITE_NAME ?? 'Keith Hardiman';
+const { active: gateConfigured, password: devPassword } = getDevSiteLockState();
+const devPasswordHash = devPassword
+	? createHash('sha256').update(devPassword, 'utf8').digest('hex')
+	: '';
+
+if (!gateConfigured) {
+	return Astro.redirect('/', 302);
+}
+---
+
+<BaseLayout
+	title="Sign in"
+	description={`Development access — ${siteName}`}
+	noindex={true}
+>
+	<header class="page-header">
+		<div class="container">
+			<h1>Sign in</h1>
+			<p>This preview is password-protected. Access lasts for this browser session.</p>
+		</div>
+	</header>
+
+	<section class="section">
+		<div class="container dev-login-layout">
+			<div class="card dev-login-card">
+				<form class="dev-login-form" id="dev-login-form" novalidate>
+					<label class="dev-login-label" for="dev-login-password">Password</label>
+					<input
+						class="dev-login-input"
+						type="password"
+						id="dev-login-password"
+						name="password"
+						autocomplete="current-password"
+						required
+						aria-describedby="dev-login-error"
+					/>
+					<p class="dev-login-error" id="dev-login-error" role="alert" hidden>
+						Incorrect password. Try again.
+					</p>
+					<button type="submit" class="btn btn--primary dev-login-submit">Continue</button>
+				</form>
+			</div>
+		</div>
+	</section>
+</BaseLayout>
+
+<script
+	define:vars={{ devPasswordHash: devPasswordHash }}
+	is:inline
+>
+	(function () {
+		const form = document.getElementById('dev-login-form');
+		const input = document.getElementById('dev-login-password');
+		const err = document.getElementById('dev-login-error');
+		const hash = typeof devPasswordHash !== 'undefined' ? devPasswordHash : '';
+		if (!form || !input || !hash) return;
+
+		function showError(show) {
+			if (!err) return;
+			err.hidden = !show;
+		}
+
+		async function sha256Hex(text) {
+			const data = new TextEncoder().encode(text);
+			const buf = await crypto.subtle.digest('SHA-256', data);
+			return Array.from(new Uint8Array(buf))
+				.map((b) => b.toString(16).padStart(2, '0'))
+				.join('');
+		}
+
+		form.addEventListener('submit', async (e) => {
+			e.preventDefault();
+			showError(false);
+			const pwd = input.value;
+			if (!pwd) return;
+			try {
+				const hex = await sha256Hex(pwd);
+				if (hex === hash) {
+					sessionStorage.setItem('dev_site_auth', '1');
+					const params = new URLSearchParams(location.search);
+					const next = params.get('redirect');
+					const safe =
+						next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+					location.replace(safe);
+				} else {
+					showError(true);
+					input.value = '';
+					input.focus();
+				}
+			} catch {
+				showError(true);
+			}
+		});
+	})();
+</script>
+
+<style>
+	.dev-login-layout {
+		max-width: 22rem;
+		margin-inline: auto;
+	}
+
+	.dev-login-form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-md);
+	}
+
+	.dev-login-label {
+		font-weight: 600;
+		color: var(--color-heading);
+	}
+
+	.dev-login-input {
+		width: 100%;
+		padding: var(--space-sm) var(--space-md);
+		font: inherit;
+		color: var(--color-text);
+		background: var(--color-bg-elevated);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius);
+	}
+
+	.dev-login-input:focus-visible {
+		outline: 2px solid var(--color-focus-ring);
+		outline-offset: 2px;
+	}
+
+	.dev-login-error {
+		margin: 0;
+		font-size: 0.9rem;
+		color: #f87171;
+	}
+
+	.dev-login-submit {
+		align-self: flex-start;
+	}
+</style>

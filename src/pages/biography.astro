@@ -1,0 +1,464 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getEntry } from 'astro:content';
+import { biographyGallery } from '../data/biographyGallery';
+
+const BIO_PDF_PATH = '/documents/keith-hardiman-bio.pdf';
+const BIO_PDF_DOWNLOAD_NAME = 'Keith-L-Hardiman-Bio.pdf';
+
+const siteName = import.meta.env.PUBLIC_SITE_NAME ?? 'Keith Hardiman';
+const entry = await getEntry('biography', 'main');
+if (!entry) {
+	throw new Error('Missing biography entry at src/content/biography/main.md');
+}
+const { title } = entry.data;
+const slideCount = biographyGallery.length;
+---
+
+<BaseLayout title="Biography" description={`Official biography (PDF), gallery, and background — ${siteName}.`}>
+	<header class="page-header">
+		<div class="container">
+			<h1>{title}</h1>
+			<p>Official Biography, Gallery, Downloadable PDF</p>
+		</div>
+	</header>
+
+	<section class="section">
+		<div class="container">
+			<div class="bio-actions">
+				<a class="btn btn--primary" href={BIO_PDF_PATH} download={BIO_PDF_DOWNLOAD_NAME}>
+					Download official bio (PDF)
+				</a>
+				<a
+					class="btn btn--ghost"
+					href={BIO_PDF_PATH}
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					Open PDF in new tab
+				</a>
+			</div>
+
+			<div class="card pdf-card">
+				<h2 class="pdf-card__title">Read the biography</h2>
+				<p class="pdf-card__hint">
+					The document loads in the viewer below. If it does not appear, use <strong>Download</strong> or{' '}
+					<strong>Open in new tab</strong> above.
+				</p>
+				<div class="pdf-viewer">
+					<iframe
+						src={`${BIO_PDF_PATH}#view=FitH`}
+						title="Full biography (PDF)"
+						class="pdf-viewer__frame"
+					/>
+				</div>
+				<p class="pdf-fallback">
+					<a href={BIO_PDF_PATH} download={BIO_PDF_DOWNLOAD_NAME}>Download the PDF</a>
+					{' · '}
+					<a href={BIO_PDF_PATH} target="_blank" rel="noopener noreferrer">Open in new tab</a>
+				</p>
+			</div>
+		</div>
+	</section>
+
+	<section class="section section--tight" aria-labelledby="gallery-heading">
+		<div class="container">
+			<h2 id="gallery-heading" class="section-heading">Gallery</h2>
+
+			<div
+				class="gallery-carousel"
+				id="bio-gallery-carousel"
+				role="region"
+				aria-roledescription="carousel"
+				aria-labelledby="gallery-heading"
+				data-slide-count={slideCount}
+				tabindex="0"
+			>
+				<div class="gallery-carousel__toolbar">
+					<button
+						type="button"
+						class="gallery-carousel__btn gallery-carousel__btn--prev"
+						id="bio-gallery-prev"
+						aria-label="Show previous image in gallery"
+					>
+						<span aria-hidden="true">‹</span>
+					</button>
+					<span class="gallery-carousel__counter" id="bio-gallery-counter" aria-hidden="true">
+						1–{Math.min(3, slideCount)} / {slideCount}
+					</span>
+					<button
+						type="button"
+						class="gallery-carousel__btn gallery-carousel__btn--next"
+						id="bio-gallery-next"
+						aria-label="Show next image in gallery"
+					>
+						<span aria-hidden="true">›</span>
+					</button>
+				</div>
+
+				<p class="visually-hidden-bio-gallery" id="bio-gallery-live" aria-live="polite"></p>
+
+				<div class="gallery-carousel__viewport" id="bio-gallery-viewport">
+					<div class="gallery-carousel__track" id="bio-gallery-track">
+						{
+							biographyGallery.map((item, index) => (
+								<figure
+									class="gallery-carousel__slide"
+									role="group"
+									aria-roledescription="slide"
+									aria-label={`${index + 1} of ${slideCount}`}
+									aria-hidden={index !== 0 ? 'true' : 'false'}
+									data-slide-index={index}
+								>
+									<div class="gallery-carousel__image-wrap">
+										<img
+											src={item.src}
+											alt={item.alt}
+											loading={index === 0 ? 'eager' : 'lazy'}
+											decoding="async"
+											referrerpolicy="no-referrer-when-downgrade"
+										/>
+									</div>
+									<figcaption class="gallery-carousel__caption">
+										{item.sourceUrl ? (
+											<a
+												href={item.sourceUrl}
+												target="_blank"
+												rel="noopener noreferrer"
+												class="gallery-carousel__source-link"
+											>
+												{item.sourceLabel}
+											</a>
+										) : (
+											<span class="gallery-carousel__source-text">{item.sourceLabel}</span>
+										)}
+										{item.sourceDescription && (
+											<span class="gallery-carousel__source-desc">
+												{' '}
+												— {item.sourceDescription}
+											</span>
+										)}
+									</figcaption>
+								</figure>
+							))
+						}
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+</BaseLayout>
+
+<script>
+	(() => {
+		const root = document.getElementById('bio-gallery-carousel');
+		const viewport = document.getElementById('bio-gallery-viewport');
+		const track = document.getElementById('bio-gallery-track');
+		const prevBtn = document.getElementById('bio-gallery-prev');
+		const nextBtn = document.getElementById('bio-gallery-next');
+		const counter = document.getElementById('bio-gallery-counter');
+		const live = document.getElementById('bio-gallery-live');
+		if (!root || !viewport || !track || !prevBtn || !nextBtn || !counter) return;
+
+		const slides = track.querySelectorAll('.gallery-carousel__slide');
+		const n = slides.length;
+		if (n === 0) return;
+
+		const mq = window.matchMedia('(min-width: 768px)');
+		const VISIBLE_WIDE = 3;
+
+		let index = 0;
+
+		function visibleSlots() {
+			return mq.matches ? VISIBLE_WIDE : 1;
+		}
+
+		function trackGapPx() {
+			const g = getComputedStyle(track).gap;
+			const v = parseFloat(g);
+			return Number.isFinite(v) ? v : 0;
+		}
+
+		function maxIndex() {
+			const v = visibleSlots();
+			return Math.max(0, n - v);
+		}
+
+		function layoutSlides() {
+			const v = visibleSlots();
+			const vw = viewport.offsetWidth;
+			const gap = trackGapPx();
+			const slideW = v === 1 ? vw : (vw - gap * (v - 1)) / v;
+			viewport.style.setProperty('--gallery-slide-w', `${slideW}px`);
+			index = Math.min(index, maxIndex());
+		}
+
+		function stepPx() {
+			const first = slides[0];
+			if (!first) return viewport.offsetWidth;
+			return first.offsetWidth + trackGapPx();
+		}
+
+		function applyTransform() {
+			track.style.transform = `translateX(${-index * stepPx()}px)`;
+		}
+
+		function syncUi() {
+			const v = visibleSlots();
+			const last = Math.min(index + v - 1, n - 1);
+			counter.textContent =
+				index === last ? `${index + 1} / ${n}` : `${index + 1}–${last + 1} / ${n}`;
+
+			slides.forEach((slide, i) => {
+				const inView = i >= index && i <= index + v - 1;
+				slide.setAttribute('aria-hidden', inView ? 'false' : 'true');
+			});
+
+			if (live) {
+				const parts = [];
+				for (let i = index; i <= Math.min(index + v - 1, n - 1); i++) {
+					const cap = slides[i]?.querySelector('.gallery-carousel__caption');
+					const t = cap?.textContent?.replace(/\s+/g, ' ').trim();
+					if (t) parts.push(t);
+				}
+				const range =
+					index === last
+						? `Image ${index + 1} of ${n}.`
+						: `Images ${index + 1} through ${last + 1} of ${n}.`;
+				live.textContent = parts.length ? `${range} ${parts.join(' · ')}` : range;
+			}
+
+			const atEnd = maxIndex() === 0;
+			prevBtn.disabled = atEnd;
+			nextBtn.disabled = atEnd;
+			prevBtn.setAttribute('aria-disabled', atEnd ? 'true' : 'false');
+			nextBtn.setAttribute('aria-disabled', atEnd ? 'true' : 'false');
+		}
+
+		function setSlide(next) {
+			const max = maxIndex();
+			if (max === 0) {
+				applyTransform();
+				syncUi();
+				return;
+			}
+			if (next < 0) index = max;
+			else if (next > max) index = 0;
+			else index = next;
+			applyTransform();
+			syncUi();
+		}
+
+		function goPrev() {
+			setSlide(index - 1);
+		}
+
+		function goNext() {
+			setSlide(index + 1);
+		}
+
+		function onResize() {
+			layoutSlides();
+			applyTransform();
+			syncUi();
+		}
+
+		prevBtn.addEventListener('click', goPrev);
+		nextBtn.addEventListener('click', goNext);
+
+		root.addEventListener('keydown', (e) => {
+			if (e.key === 'ArrowLeft') {
+				e.preventDefault();
+				goPrev();
+			} else if (e.key === 'ArrowRight') {
+				e.preventDefault();
+				goNext();
+			}
+		});
+
+		mq.addEventListener('change', onResize);
+		window.addEventListener('resize', onResize);
+		const ro = new ResizeObserver(onResize);
+		ro.observe(viewport);
+
+		layoutSlides();
+		applyTransform();
+		syncUi();
+	})();
+</script>
+
+<style>
+	.bio-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-md);
+		margin-bottom: var(--space-xl);
+	}
+
+	.pdf-card__title {
+		margin: 0 0 var(--space-sm);
+		font-size: 1.25rem;
+		font-weight: 700;
+		color: var(--color-heading);
+		line-height: 1.3;
+	}
+
+	.pdf-card__hint {
+		margin: 0 0 var(--space-md);
+		font-size: 0.95rem;
+		color: var(--color-text-muted);
+	}
+
+	.pdf-fallback {
+		margin: var(--space-md) 0 0;
+		font-size: 0.9rem;
+		color: var(--color-text-muted);
+	}
+
+	.section-heading {
+		margin: 0 0 var(--space-sm);
+		font-size: 1.35rem;
+		font-weight: 700;
+		color: var(--color-heading);
+	}
+
+	.gallery-carousel {
+		max-width: 56rem;
+		margin-top: var(--space-lg);
+		margin-inline: auto;
+		outline: none;
+	}
+
+	.gallery-carousel:focus-visible {
+		outline: 2px solid var(--color-focus-ring);
+		outline-offset: 4px;
+		border-radius: var(--radius);
+	}
+
+	.gallery-carousel__toolbar {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-lg);
+		margin-bottom: var(--space-md);
+	}
+
+	.gallery-carousel__btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 3rem;
+		height: 3rem;
+		padding: 0;
+		border: 2px solid rgba(147, 197, 253, 0.45);
+		border-radius: var(--radius);
+		background: var(--color-surface);
+		color: var(--color-link);
+		font-size: 1.75rem;
+		line-height: 1;
+		font-weight: 700;
+		cursor: pointer;
+		transition: background 0.15s, border-color 0.15s, color 0.15s;
+	}
+
+	.gallery-carousel__btn:hover {
+		background: var(--color-nav-hover-bg);
+		border-color: rgba(191, 219, 254, 0.55);
+		color: var(--color-link-hover);
+	}
+
+	.gallery-carousel__btn:focus-visible {
+		outline: 2px solid var(--color-focus-ring);
+		outline-offset: 2px;
+	}
+
+	.gallery-carousel__btn:disabled {
+		opacity: 0.4;
+		cursor: not-allowed;
+		pointer-events: none;
+	}
+
+	.gallery-carousel__counter {
+		font-size: 0.9375rem;
+		font-weight: 600;
+		color: var(--color-text-muted);
+		min-width: 4rem;
+		text-align: center;
+	}
+
+	.visually-hidden-bio-gallery {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		border: 0;
+	}
+
+	.gallery-carousel__viewport {
+		overflow: hidden;
+		border-radius: var(--radius);
+		border: 1px solid var(--color-border);
+		background: var(--color-surface);
+		box-shadow: var(--shadow-sm);
+	}
+
+	.gallery-carousel__track {
+		display: flex;
+		gap: var(--space-sm);
+		transition: transform 0.35s ease-out;
+		will-change: transform;
+	}
+
+	.gallery-carousel__slide {
+		flex: 0 0 var(--gallery-slide-w, 100%);
+		width: var(--gallery-slide-w, 100%);
+		min-width: 0;
+		margin: 0;
+		box-sizing: border-box;
+	}
+
+	.gallery-carousel__image-wrap {
+		aspect-ratio: 4 / 3;
+		background: var(--color-bg-elevated);
+	}
+
+	.gallery-carousel__image-wrap img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: center top;
+		display: block;
+	}
+
+	.gallery-carousel__caption {
+		padding: var(--space-md) var(--space-lg);
+		font-size: 0.875rem;
+		line-height: 1.5;
+		color: var(--color-text-muted);
+		border-top: 1px solid var(--color-border);
+	}
+
+	.gallery-carousel__source-link {
+		font-weight: 600;
+		color: var(--color-link);
+		text-decoration: none;
+	}
+
+	.gallery-carousel__source-link:hover {
+		text-decoration: underline;
+	}
+
+	.gallery-carousel__source-text {
+		font-weight: 600;
+		color: var(--color-text);
+	}
+
+	.gallery-carousel__source-desc {
+		font-weight: 400;
+		color: var(--color-text-muted);
+	}
+</style>

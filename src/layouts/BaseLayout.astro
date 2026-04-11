@@ -1,0 +1,71 @@
+---
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { getDevSiteLockState } from '../utils/devSiteLock';
+import '../styles/global.css';
+
+export interface Props {
+	title: string;
+	description?: string;
+	ogImage?: string;
+	/** When true, adds noindex for pages that should not appear in search results */
+	noindex?: boolean;
+}
+
+const {
+	title,
+	description = 'Biography, public engagements, and contact.',
+	ogImage,
+	noindex = false,
+} = Astro.props;
+const siteName = import.meta.env.PUBLIC_SITE_NAME ?? 'Keith Hardiman';
+const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin);
+const ogUrl = canonicalURL.href;
+const defaultOg = new URL('/og-default.svg', Astro.site ?? Astro.url.origin).href;
+const ogImageUrl = ogImage
+	? new URL(ogImage.startsWith('/') ? ogImage : `/${ogImage}`, Astro.site ?? Astro.url.origin).href
+	: defaultOg;
+const fullTitle = title === siteName ? title : `${title} · ${siteName}`;
+const devGateActive = getDevSiteLockState().active;
+/** One-line IIFE avoids `{` inside `<script>` confusing the Astro parser */
+const devGateRedirectScript = `(function(){var p=location.pathname.replace(/\\/$/,"")||"/";if(p==="/dev-login")return;try{if(sessionStorage.getItem("dev_site_auth")==="1")return}catch(e){}location.replace("/dev-login/?redirect="+encodeURIComponent(location.pathname+location.search+location.hash));})();`;
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#0f1419" />
+		<meta name="generator" content={Astro.generator} />
+		{noindex && <meta name="robots" content="noindex, nofollow" />}
+		<title>{fullTitle}</title>
+		<meta name="description" content={description} />
+		<link rel="canonical" href={ogUrl} />
+		<meta property="og:title" content={fullTitle} />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={ogUrl} />
+		<meta property="og:type" content="website" />
+		<meta property="og:image" content={ogImageUrl} />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={fullTitle} />
+		<meta name="twitter:description" content={description} />
+		<meta name="twitter:image" content={ogImageUrl} />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap"
+			rel="stylesheet"
+		/>
+	</head>
+	<body>
+		{devGateActive && <script is:inline data-dev-gate="1" set:html={devGateRedirectScript} />}
+		<a class="skip-link" href="#main">Skip to content</a>
+		<Header siteName={siteName} />
+		<main id="main">
+			<slot />
+		</main>
+		<Footer siteName={siteName} />
+	</body>
+</html>

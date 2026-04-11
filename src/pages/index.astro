@@ -1,0 +1,37 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const siteName = import.meta.env.PUBLIC_SITE_NAME ?? 'Keith Hardiman';
+---
+
+<BaseLayout
+	title={siteName}
+	description="Driving digital advantage across the Department of the Air Force — biography, engagements, and contact."
+>
+	<section class="hero hero--home container" aria-labelledby="hero-heading">
+		<div class="hero__content">
+			<h1 id="hero-heading" class="hero__title">{siteName}</h1>
+			<p class="hero__tagline">
+				Driving digital advantage across the Department of the Air Force.
+			</p>
+			<p class="hero__lead">
+				This site provides a concise biography, a record of public speeches and engagements, and a
+				direct line for professional inquiries.
+			</p>
+			<div class="hero__actions">
+				<a href="/biography" class="btn btn--primary">Read biography</a>
+				<a href="/engagements" class="btn btn--ghost">View engagements</a>
+			</div>
+		</div>
+		<div class="hero__image-wrap">
+			<img
+				src="/images/official-portrait.png"
+				alt={`Official portrait of ${siteName}`}
+				width="819"
+				height="1024"
+				loading="eager"
+				decoding="async"
+			/>
+		</div>
+	</section>
+</BaseLayout>
