@@ -16,6 +16,16 @@ export type Engagement = {
 
 export const engagements: Engagement[] = [
 	{
+		date: '2026-06-02',
+		title: 'CIO Panel',
+		venue: 'AFCEA TechNet Cyber 2026 — Baltimore Convention Center, Baltimore, MD',
+		type: 'Panel Discussion',
+		status: 'confirmed',
+		notes:
+			'Hardiman participated in a CIO panel at AFCEA TechNet Cyber 2026 (June 2-4, 2026). Conference theme: "Dominating the Digital Battlespace: Confidence, Speed, Precision."',
+		link: 'https://events.afcea.org/afceacyber26/Public/enter.aspx',
+	},
+	{
 		date: '2026-04-14',
 		title: 'Welcome',
 		venue: 'DoD Mission Partner Environment (MPE) Summit 26-1 / NCSI',
