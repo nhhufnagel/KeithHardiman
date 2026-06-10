@@ -1,0 +1,106 @@
+# Monthly automated check for new Dr. Keith Hardiman panels & presentations.
+#
+# What it does: on the 1st of each month, Claude web-searches for new public
+# engagements, compares them against src/data/engagements.ts, adds any new,
+# verified entries, and opens a pull request for human review. It never commits
+# straight to main — you approve each addition.
+#
+# ── One-time setup (required before the first run) ───────────────────────────
+#   1. Install the Claude GitHub App on this repo:
+#        https://github.com/apps/claude  (or run `/install-github-app` in Claude Code)
+#   2. Add a repository secret named ANTHROPIC_API_KEY:
+#        Settings → Secrets and variables → Actions → New repository secret
+#   3. Allow Actions to open PRs:
+#        Settings → Actions → General → Workflow permissions →
+#          "Read and write permissions" + check "Allow GitHub Actions to create
+#          and approve pull requests"
+#
+# You can also trigger a run manually anytime via the "Run workflow" button
+# (workflow_dispatch) to test it without waiting for the 1st.
+
+name: Monthly engagement check
+
+on:
+  schedule:
+    - cron: '0 13 1 * *' # 13:00 UTC on the 1st of every month
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# Don't pile up overlapping runs.
+concurrency:
+  group: engagement-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run engagement check
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: >-
+            --model claude-sonnet-4-6
+            --allowedTools "WebSearch,WebFetch,Read,Edit,Write,Bash(git:*),Bash(npm:*),Bash(gh:*)"
+          prompt: |
+            You are maintaining the public engagements list for Dr. Keith
+            Hardiman (Deputy CIO, Department of the Air Force / Space Force) on
+            his Astro website. Your job this run: find genuinely NEW public
+            panels, presentations, keynotes, fireside chats, and notable media
+            appearances, and add them to src/data/engagements.ts.
+
+            Steps:
+            1. Read src/data/engagements.ts. Note the shape of the `Engagement`
+               type and EVERY existing entry (date + venue + title). The newest
+               entries sit at the TOP of the array.
+            2. Web-search for recent Keith Hardiman engagements — try queries
+               like "Keith Hardiman panel", "Keith Hardiman keynote", "Keith
+               Hardiman Deputy CIO Air Force speaker", "Dr. Keith Hardiman AFCEA",
+               plus the current and previous month/year. Focus on events from the
+               last ~3 months that are NOT already in the list.
+            3. For each candidate, VERIFY it against a real, citable source URL
+               (event agenda, conference page, news article, DVIDS, GovExec,
+               Federal News Network, AFCEA SIGNAL, YouTube recording, etc.). Do
+               NOT invent events, dates, titles, or links. If you cannot find a
+               credible source, drop the candidate.
+            4. Skip anything already present (match loosely on date + venue or
+               title — don't add near-duplicates).
+            5. Add each verified new event as a new object at the correct
+               position (newest first), matching the EXACT formatting, tab
+               indentation, and field conventions of the surrounding entries
+               (date 'YYYY-MM-DD', title, venue, type, status, notes, link, and
+               videoUrl only when a recording exists). Set status: 'confirmed'
+               only when the source confirms attendance; otherwise omit status or
+               use a tentative value.
+            6. Run `npm run build` to confirm the file still compiles. Fix any
+               errors you introduced.
+            7. If — and only if — you added at least one new entry, create a
+               branch named automation/engagement-check-$(date +%Y-%m), commit
+               with a clear message, push it, and open a pull request. The PR
+               body must list each new event with its date, venue, and the source
+               URL you verified it against, and explicitly flag anything you were
+               unsure about so a human can double-check titles and video links
+               before merge.
+            8. If you found NOTHING new and verifiable, do not open a PR. Just
+               report that the list is already up to date and exit cleanly.
+
+            Be conservative: a missed event is fine (it'll be caught next month),
+            but a fabricated or wrongly-attributed event is not. When in doubt,
+            leave it out and mention it in the PR body.
