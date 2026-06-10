@@ -14,6 +14,13 @@ export type Engagement = {
 	links?: { label: string; url: string }[];
 };
 
+/**
+ * Date (YYYY-MM-DD) the engagements list was last updated — by the monthly
+ * automated scan or a manual edit. Surfaced as "Last updated" on the
+ * Engagements page. Bump this whenever entries are added or changed.
+ */
+export const engagementsUpdatedAt = '2026-06-10';
+
 export const engagements: Engagement[] = [
 	{
 		date: '2026-06-02',

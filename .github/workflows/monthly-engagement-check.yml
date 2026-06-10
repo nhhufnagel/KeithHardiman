@@ -89,16 +89,21 @@ jobs:
                videoUrl only when a recording exists). Set status: 'confirmed'
                only when the source confirms attendance; otherwise omit status or
                use a tentative value.
-            6. Run `npm run build` to confirm the file still compiles. Fix any
+            6. If you added any entries, update the exported
+               `engagementsUpdatedAt` constant near the top of
+               src/data/engagements.ts to today's date (YYYY-MM-DD). This drives
+               the "Last updated" line on the Engagements page — only change it
+               when the list actually changed.
+            7. Run `npm run build` to confirm the file still compiles. Fix any
                errors you introduced.
-            7. If — and only if — you added at least one new entry, create a
+            8. If — and only if — you added at least one new entry, create a
                branch named automation/engagement-check-$(date +%Y-%m), commit
                with a clear message, push it, and open a pull request. The PR
                body must list each new event with its date, venue, and the source
                URL you verified it against, and explicitly flag anything you were
                unsure about so a human can double-check titles and video links
                before merge.
-            8. If you found NOTHING new and verifiable, do not open a PR. Just
+            9. If you found NOTHING new and verifiable, do not open a PR. Just
                report that the list is already up to date and exit cleanly.
 
             Be conservative: a missed event is fine (it'll be caught next month),

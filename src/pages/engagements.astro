@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import EngagementCard from '../components/EngagementCard.astro';
-import { engagements } from '../data/engagements';
+import { engagements, engagementsUpdatedAt } from '../data/engagements';
 import { parseLocalDate } from '../lib/dates';
 
 const siteName = import.meta.env.PUBLIC_SITE_NAME ?? 'Keith Hardiman';
@@ -11,6 +11,12 @@ const sorted = [...engagements].sort((a, b) => {
 	if (byDate !== 0) return byDate;
 	return a.title.localeCompare(b.title);
 });
+
+const lastUpdatedFmt = new Intl.DateTimeFormat('en-US', {
+	year: 'numeric',
+	month: 'long',
+	day: 'numeric',
+}).format(parseLocalDate(engagementsUpdatedAt));
 ---
 
 <BaseLayout
@@ -31,6 +37,19 @@ const sorted = [...engagements].sort((a, b) => {
 					<EngagementCard engagement={engagement} />
 				))}
 			</div>
+			<p class="engagements-updated">
+				Last updated <time datetime={engagementsUpdatedAt}>{lastUpdatedFmt}</time>.
+				This list is refreshed by an automated monthly scan for new engagements.
+			</p>
 		</div>
 	</section>
 </BaseLayout>
+
+<style>
+	.engagements-updated {
+		margin-top: var(--space-xl);
+		font-size: 0.8125rem;
+		color: var(--color-text-muted);
+		text-align: center;
+	}
+</style>
